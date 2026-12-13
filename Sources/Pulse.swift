@@ -130,12 +130,12 @@ struct Dashboard: View {
                 VStack(spacing:13) {
                     header(width < 720,railAvailable)
                     if let selection {
-                        let detail = Detail(metric:selection,s:s,data:data,seconds:seconds,tasks:selection == .cpu ? m.cpuTasks : m.ramTasks,compact:width<650,search:$search) {
+                        let detail = Detail(metric:selection,s:s,data:data,seconds:seconds,tasks:selection == .cpu ? m.cpuTasks : m.ramTasks,compact:width<650,chartHeight:max(280,proxy.size.height*0.45),search:$search) {
                             self.selection = nil
                             search = ""
                         }.id(selection)
-                        if proxy.size.height < 580 {
-                            ScrollView { VStack(spacing:12) { detail }.frame(height:560) }
+                        if proxy.size.height < 700 {
+                            ScrollView { VStack(spacing:12) { detail }.frame(height:660) }
                         } else { detail }
                     } else if width < 740 {
                         ScrollView {

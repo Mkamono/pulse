@@ -4,7 +4,7 @@ import AppKit
     private static var previous: NSRect?
 
     static func toggleFill() {
-        guard let window = NSApp.keyWindow, let screen = window.screen else { return }
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }), let screen = window.screen else { return }
         if window.styleMask.contains(.fullScreen) {
             window.toggleFullScreen(nil)
             return

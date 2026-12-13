@@ -13,6 +13,8 @@ struct Card: View {
     let seconds: Int
     let top: [TaskStat]
     var detail = false
+    var perCore = false
+    var focus: Int? = nil
     @ViewState private var hover = false
     var note: String {
         switch metric {
@@ -26,7 +28,9 @@ struct Card: View {
     }
     var summary: String {
         switch metric {
-        case .cpu: return percent(s.cpu)
+        case .cpu:
+            if perCore, let focus, s.cores.indices.contains(focus) { return percent(s.cores[focus]) }
+            return percent(s.cpu)
         case .ram: return memory(s.ram)
         case .gpu: return percent(s.gpu)
         case .storage: return s.capacity>0 ? space(s.free) : "—"
@@ -49,7 +53,10 @@ struct Card: View {
                 Text(summary).font(.system(size:detail ? 32 : 26,weight:.semibold))
                 if metric == .ram { Text("/ "+memory(physical)).foregroundStyle(.secondary) }
                 if metric == .storage { Text("空き  /  "+space(s.capacity)).foregroundStyle(.secondary) }
-                if metric == .cpu && !s.cores.isEmpty {
+                if perCore {
+                    Text(focus.map { "Core \($0+1)" } ?? "全体").foregroundStyle(.secondary)
+                }
+                if metric == .cpu && !s.cores.isEmpty && !detail {
                     Spacer()
                     HStack(alignment:.bottom,spacing:4) {
                         ForEach(s.cores.indices,id:\.self) { i in
@@ -82,7 +89,7 @@ struct Card: View {
                     }.foregroundStyle(.secondary)
                 }.frame(maxHeight:.infinity)
             } else {
-                Chart(metric:metric,samples:samples,seconds:seconds,detailed:detail)
+                Chart(metric:metric,samples:samples,seconds:seconds,detailed:detail,perCore:perCore,focus:focus)
             }
             if !detail && !top.isEmpty {
                 HStack(spacing:12) {
