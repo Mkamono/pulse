@@ -1,0 +1,16 @@
+import Foundation
+let sampler = Sampler()
+let (first, tasks) = sampler.read(includeTasks:true)
+precondition(first.cpu.isNaN && first.rates.allSatisfy(\.isNaN))
+precondition(first.ram>0 && first.capacity>0 && first.free<=first.capacity)
+precondition(tasks?.contains { $0.id == getpid() } == true)
+Thread.sleep(forTimeInterval:0.3)
+let (next, skipped) = sampler.read(includeTasks:false)
+precondition(skipped == nil)
+precondition((0...100).contains(next.cpu) && !next.cores.isEmpty)
+precondition(next.cores.allSatisfy { (0...100).contains($0) })
+precondition(next.rates.allSatisfy { $0.isNaN || $0>=0 })
+sampler.reset()
+let reset = sampler.read(includeTasks:true).0
+precondition(reset.cpu.isNaN && reset.rates.allSatisfy(\.isNaN))
+print("Sampling and resume checks passed")
