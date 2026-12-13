@@ -7,7 +7,7 @@ swiftc -module-cache-path .build/cache -target arm64-apple-macos14 -O -import-ob
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
 for key in CFBundleShortVersionString CFBundleVersion; do
-    plutil -replace "$key" -string "${VERSION:-0.1.0}" "$app/Contents/Info.plist"
+    plutil -replace "$key" -string "${VERSION:-0.1.1}" "$app/Contents/Info.plist"
 done
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"

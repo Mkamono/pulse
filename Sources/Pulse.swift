@@ -6,9 +6,10 @@ import SwiftUI
         Window("Pulse",id:"pulse") {
             Dashboard(m:monitor)
                 .background(Visibility(m:monitor))
-                .frame(minWidth:920,minHeight:610)
+                .frame(minWidth:440,maxWidth:.infinity,minHeight:360,maxHeight:.infinity)
         }.defaultSize(width:1130,height:740)
-        .windowStyle(.hiddenTitleBar)
+        .windowStyle(.titleBar)
+        .windowResizability(.contentMinSize)
         .commands { CommandGroup(replacing:.newItem) {} }
     }
 }
@@ -81,23 +82,34 @@ struct Dashboard: View {
         }.padding(12).frame(width:174)
         .background(.primary.opacity(0.035))
     }
-    var header: some View {
+    func header(_ compact: Bool, _ railAvailable: Bool) -> some View {
         HStack(spacing:13) {
-            Button { sidebar.toggle() } label: { Image(systemName:"sidebar.left") }
+            if railAvailable {
+                Button { sidebar.toggle() } label: { Image(systemName:"sidebar.left") }
                 .keyboardShortcut("s",modifiers:[.command,.control]).help("サイドバー")
-            Text(selection?.name ?? "概要").font(.title2.bold())
+            }
+            if !compact { Text(selection?.name ?? "概要").font(.title2.bold()) }
             Circle().fill(m.paused ? .orange : .green).frame(width:7,height:7)
             Spacer()
             Picker("表示期間",selection:$seconds) {
                 ForEach([60,300,900],id:\.self) { Text("\($0/60)分").tag($0) }
             }.labelsHidden().pickerStyle(.segmented).frame(width:153)
-            if selection == nil {
+            if !compact && selection == nil {
                 Toggle("プロセス",isOn:$breakdown).toggleStyle(.button)
             }
             Button { m.paused.toggle() } label: {
                 Label(m.paused ? "再開" : "一時停止",systemImage:m.paused ? "play.fill" : "pause.fill")
-            }.keyboardShortcut("p",modifiers:.command)
+            }.labelStyle(.iconOnly).help(m.paused ? "再開" : "一時停止").keyboardShortcut("p",modifiers:.command)
+            if !railAvailable {
+                Menu {
+                    Toggle("省電力",isOn:$m.slow)
+                    Toggle("プロセス",isOn:$breakdown)
+                } label: { Image(systemName:"ellipsis.circle") }.fixedSize()
+            }
             Button { dark.toggle() } label: { Image(systemName:dark ? "sun.max" : "moon") }.help("外観を切り替え")
+            Button { WindowSize.toggleFill() } label: {
+                Image(systemName:"arrow.up.left.and.arrow.down.right")
+            }.keyboardShortcut("0",modifiers:.command).help("画面いっぱいに広げる／元に戻す（⌘0）")
         }.lineLimit(1).fixedSize(horizontal:false,vertical:true)
     }
     func card(_ metric: Metric, _ data:[Reading]) -> some View {
@@ -110,29 +122,45 @@ struct Dashboard: View {
 
     var body: some View {
         let data = samples
-        HStack(spacing:0) {
-            if sidebar { rail; Divider() }
-            VStack(spacing:13) {
-                header
-                if let selection {
-                    Detail(metric:selection,s:s,data:data,seconds:seconds,tasks:selection == .cpu ? m.cpuTasks : m.ramTasks,search:$search) {
-                        self.selection = nil
-                        search = ""
-                    }.id(selection)
-                } else {
-                    ForEach(0..<3,id:\.self) { i in
-                        HStack(spacing:13) {
-                            card(Metric.allCases[i*2],data)
-                            card(Metric.allCases[i*2+1],data)
-                        }.frame(maxHeight:.infinity)
-                    }
-                }
-            }.padding(.horizontal,18).padding(.bottom,17).padding(.top,6)
+        GeometryReader { proxy in
+            let railAvailable = proxy.size.width >= 920 && proxy.size.height >= 560
+            let width = proxy.size.width - (railAvailable && sidebar ? 175 : 0)
+            HStack(spacing:0) {
+                if railAvailable && sidebar { rail; Divider() }
+                VStack(spacing:13) {
+                    header(width < 720,railAvailable)
+                    if let selection {
+                        let detail = Detail(metric:selection,s:s,data:data,seconds:seconds,tasks:selection == .cpu ? m.cpuTasks : m.ramTasks,compact:width<650,search:$search) {
+                            self.selection = nil
+                            search = ""
+                        }.id(selection)
+                        if proxy.size.height < 580 {
+                            ScrollView { VStack(spacing:12) { detail }.frame(height:560) }
+                        } else { detail }
+                    } else if width < 740 {
+                        ScrollView {
+                            VStack(spacing:12) {
+                                ForEach(Metric.allCases) { card($0,data).frame(height:186) }
+                            }.padding(1)
+                        }
+                    } else if proxy.size.height < 550 {
+                        ScrollView { VStack(spacing:13) { grid(data) }.frame(height:550).padding(1) }
+                    } else { grid(data) }
+                }.padding(.horizontal,16).padding(.vertical,12)
+            }
         }.monospacedDigit()
         .background(Color(nsColor:.windowBackgroundColor).ignoresSafeArea())
         .preferredColorScheme(dark ? .dark : .light)
         .onChange(of:selection,initial:true) { syncTasks() }
         .onChange(of:breakdown) { syncTasks() }
+    }
+    func grid(_ data: [Reading]) -> some View {
+        ForEach(0..<3,id:\.self) { i in
+            HStack(spacing:13) {
+                card(Metric.allCases[i*2],data)
+                card(Metric.allCases[i*2+1],data)
+            }.frame(maxHeight:.infinity)
+        }
     }
     func syncTasks() {
         m.processesEnabled = selection == nil ? breakdown : selection == .cpu || selection == .ram

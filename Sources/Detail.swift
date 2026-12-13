@@ -6,6 +6,7 @@ struct Detail: View {
     let data: [Reading]
     let seconds: Int
     let tasks: [TaskStat]
+    let compact: Bool
     @Binding var search: String
     let back: ()->Void
 
@@ -42,7 +43,7 @@ struct Detail: View {
         return VStack(spacing:8) {
             HStack {
                 Text("プロセス").font(.headline)
-                Text(metric == .cpu ? "1コア = 100%" : "常駐メモリ（RSS）").foregroundStyle(.secondary)
+                if !compact { Text(metric == .cpu ? "1コア = 100%" : "常駐メモリ（RSS）").foregroundStyle(.secondary) }
                 Spacer()
                 TextField("名前・PID で検索",text:$search).textFieldStyle(.roundedBorder).frame(width:190)
             }
@@ -57,7 +58,7 @@ struct Detail: View {
                             Text(String(row.id)).foregroundStyle(.secondary).frame(width:60,alignment:.leading)
                             Text(row.name).lineLimit(1)
                             Spacer()
-                            ProgressView(value:min(1,metric == .cpu ? row.cpu/100 : row.ram/physical)).tint(metric.tint).frame(width:150)
+                            if !compact { ProgressView(value:min(1,metric == .cpu ? row.cpu/100 : row.ram/physical)).tint(metric.tint).frame(width:150) }
                             Text(metric == .cpu ? percent(row.cpu) : String(format:"%.1f MB",row.ram/1048576)).frame(width:105,alignment:.trailing)
                         }.frame(height:28)
                     }
@@ -74,12 +75,12 @@ struct Detail: View {
             ForEach(stats.indices,id:\.self) { i in
                 VStack(alignment:.leading,spacing:5) {
                     Text(stats[i].0).font(.caption).foregroundStyle(.secondary)
-                    Text(stats[i].1).font(.title3.weight(.medium))
+                    Text(stats[i].1).font(compact ? .caption : .title3.weight(.medium)).lineLimit(1).minimumScaleFactor(0.65)
                 }.frame(maxWidth:.infinity)
             }
         }.padding(12).panel()
         if metric == .cpu {
-            HStack {
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:compact ? 4 : 8)) {
                 ForEach(s.cores.indices,id:\.self) { i in
                     VStack {
                         Text("Core \(i+1)").foregroundStyle(.secondary)
