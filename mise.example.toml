@@ -1,6 +1,6 @@
 [bootstrap.packages."macos-app:pulse"]
-version = "0.1.1"
+version = "0.1.2"
 url = "https://github.com/Mkamono/pulse/releases/download/v{{version}}/Pulse-{{version}}-arm64.zip"
-sha256 = "0e63be7785059c93aa45359a1636bda9bb5f29d7205684a1afe9ccf1411aa6f0"
+sha256 = "f5839b478029be509ca885807dca3ec131c71428f431f810746e87e2cd5c1d16"
 artifact = "Pulse.app"
 os = "macos/arm64"
