@@ -17,7 +17,7 @@ jobs:
           set -euo pipefail
           export VERSION="${GITHUB_REF_NAME#v}"
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          bash scripts/build-app.sh
+          ./scripts/build-app.sh
           asset="Pulse-$VERSION-arm64.zip"
           cd dist
           ditto -c -k --norsrc --keepParent Pulse.app "$asset"

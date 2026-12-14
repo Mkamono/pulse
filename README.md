@@ -10,11 +10,11 @@ Apple Silicon Mac 用のシステムモニタ。macOS 14 以降で動作しま�
 mise bootstrap packages apply macos-app:pulse
 ```
 
-配布版は ad-hoc 署名で、公証はしていません。手元でビルドする場合は Xcode Command Line Tools が必要です。
+ローカルビルドと配布版は ad-hoc 署名で、公証はしていません。手元でビルドする場合は Xcode Command Line Tools が必要です。
 
 ```sh
 bash scripts/test.sh
-bash scripts/build-app.sh
+./scripts/build-app.sh
 open dist/Pulse.app
 ```
 
