@@ -49,7 +49,7 @@ struct Dashboard: View {
     var samples: [Reading] { Array(m.history.suffix(whileRecent:seconds)) }
 
     func nav(_ item: Metric?) -> some View {
-        Button { selection = item; search = "" } label: {
+        Button { selection = item } label: {
             HStack(spacing:10) {
                 Image(systemName:item?.icon ?? "square.grid.2x2.fill").frame(width:18)
                 Text(item?.name ?? "概要")
@@ -100,11 +100,11 @@ struct Dashboard: View {
             Button { m.paused.toggle() } label: {
                 Label(m.paused ? "再開" : "一時停止",systemImage:m.paused ? "play.fill" : "pause.fill")
             }.labelStyle(.iconOnly).help(m.paused ? "再開" : "一時停止").keyboardShortcut("p",modifiers:.command)
-            if !railAvailable {
+            if !railAvailable || !sidebar {
                 Menu {
                     Toggle("省電力",isOn:$m.slow)
-                    Toggle("プロセス",isOn:$breakdown)
-                } label: { Image(systemName:"ellipsis.circle") }.fixedSize()
+                    if compact && selection == nil { Toggle("プロセス",isOn:$breakdown) }
+                } label: { Image(systemName:"ellipsis.circle") }.fixedSize().help("表示と省電力")
             }
             Button { dark.toggle() } label: { Image(systemName:dark ? "sun.max" : "moon") }.help("外観を切り替え")
             Button { WindowSize.toggleFill() } label: {
@@ -132,7 +132,6 @@ struct Dashboard: View {
                     if let selection {
                         let detail = Detail(metric:selection,s:s,data:data,seconds:seconds,tasks:selection == .cpu ? m.cpuTasks : m.ramTasks,compact:width<650,chartHeight:max(280,proxy.size.height*0.45),search:$search) {
                             self.selection = nil
-                            search = ""
                         }.id(selection)
                         if proxy.size.height < 700 {
                             ScrollView { VStack(spacing:12) { detail }.frame(height:660) }
@@ -151,7 +150,10 @@ struct Dashboard: View {
         }.monospacedDigit()
         .background(Color(nsColor:.windowBackgroundColor).ignoresSafeArea())
         .preferredColorScheme(dark ? .dark : .light)
-        .onChange(of:selection,initial:true) { syncTasks() }
+        .onChange(of:selection,initial:true) {
+            if selection != .cpu && selection != .ram { search = "" }
+            syncTasks()
+        }
         .onChange(of:breakdown) { syncTasks() }
     }
     func grid(_ data: [Reading]) -> some View {

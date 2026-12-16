@@ -5,7 +5,14 @@ import SwiftUI
     private(set) var cpuTasks = [TaskStat]()
     private(set) var ramTasks = [TaskStat]()
     @Published var paused = false { didSet { schedule() } }
-    var processesEnabled = true
+    var processesEnabled = true {
+        didSet {
+            if !processesEnabled {
+                cpuTasks = []
+                ramTasks = []
+            }
+        }
+    }
     @Published var slow = UserDefaults.standard.bool(forKey:"slow") {
         didSet {
             UserDefaults.standard.set(slow,forKey:"slow")
@@ -52,7 +59,7 @@ import SwiftUI
                 recent.removeAll { s.time.timeIntervalSince($0.time) > 900 || $0.time > s.time }
                 if recent.count >= 460 { recent.removeFirst() }
                 recent.append(s)
-                if let cpu, let ram {
+                if self.processesEnabled, let cpu, let ram {
                     self.cpuTasks = cpu
                     self.ramTasks = ram
                 }
