@@ -8,18 +8,12 @@
 #include <sys/statvfs.h>
 #include <string.h>
 
-typedef struct {
-    uint64_t incoming, outgoing;
-    int interfaces;
-} Traffic;
-
-static inline Traffic traffic(void) {
+static inline void traffic(void (^record)(unsigned int, uint64_t, uint64_t)) {
     int mib[] = {CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0};
-    Traffic t = {0};
     size_t n = 0;
-    if (sysctl(mib,6,NULL,&n,NULL,0)) return t;
+    if (sysctl(mib,6,NULL,&n,NULL,0)) return;
     char *buf = malloc(n);
-    if (!buf) return t;
+    if (!buf) return;
     if (!sysctl(mib,6,buf,&n,NULL,0)) {
         for (size_t i=0; i+sizeof(struct if_msghdr2)<=n;) {
             struct if_msghdr2 *m = (void *)(buf+i);
@@ -28,13 +22,11 @@ static inline Traffic traffic(void) {
             if (m->ifm_type != RTM_IFINFO2 || !(m->ifm_flags & IFF_UP)) continue;
             char name[IFNAMSIZ];
             if (!if_indextoname(m->ifm_index,name) || strncmp(name,"en",2)) continue;
-            t.interfaces++;
-            t.incoming += m->ifm_data.ifi_ibytes;
-            t.outgoing += m->ifm_data.ifi_obytes;
+            record(m->ifm_index, m->ifm_data.ifi_ibytes, m->ifm_data.ifi_obytes);
         }
     }
     free(buf);
-    return t;
+    return;
 }
 
 typedef struct {

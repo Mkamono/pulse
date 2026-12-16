@@ -14,3 +14,10 @@ sampler.reset()
 let reset = sampler.read(includeTasks:true).0
 precondition(reset.cpu.isNaN && reset.rates.allSatisfy(\.isNaN))
 print("Sampling and resume checks passed")
+
+let wifi: TrafficSample = [1:(100,200)]
+let dock: TrafficSample = [1:(110,220),2:(9999999,800000)]
+precondition(networkRates(dock, after:wifi, seconds:2) == [5,10])
+precondition(networkRates([1:(120,230)], after:dock, seconds:2) == [5,5])
+precondition(networkRates([2:(1,1)], after:dock, seconds:2).allSatisfy(\.isNaN))
+precondition(networkRates([3:(999,999)], after:wifi, seconds:2).allSatisfy(\.isNaN))

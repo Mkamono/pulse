@@ -7,7 +7,7 @@ struct TaskStat: Identifiable {
 struct Reading {
     var time = Date(), cores = [Double]()
     var cpu: Double = .nan, gpu: Double = .nan
-    var mem = memoryStats(), net = traffic()
+    var mem = memoryStats()
     var rates = Array(repeating: Double.nan, count: 4)
     var free = 0.0, capacity = 0.0
     var heat = ProcessInfo.processInfo.thermalState
@@ -35,6 +35,19 @@ func counters(_ device: String, _ property: String, _ keys: [String]) -> [Double
     return sums
 }
 
+typealias TrafficSample = [UInt32: (rx: UInt64, tx: UInt64)]
+
+func networkRates(_ current: TrafficSample, after previous: TrafficSample, seconds: Double) -> [Double] {
+    var rx = 0.0, tx = 0.0, matched = false
+    for (index, value) in current {
+        guard let old = previous[index], value.rx >= old.rx, value.tx >= old.tx else { continue }
+        rx += Double(value.rx - old.rx)
+        tx += Double(value.tx - old.tx)
+        matched = true
+    }
+    return matched && seconds > 0 ? [rx / seconds, tx / seconds] : [.nan, .nan]
+}
+
 // Monitor confines all mutable state to its serial sampling queue.
 final class Sampler: @unchecked Sendable {
     private let nanosPerTick: Double = {
@@ -43,8 +56,9 @@ final class Sampler: @unchecked Sendable {
         return Double(t.numer) / Double(t.denom)
     }()
     func reset() {
-        ticks = []; totals = []; previous = [:]; taskTime = 0; volumeTime = -100
+        ticks = []; totals = []; network = [:]; previous = [:]; taskTime = 0; volumeTime = -100
     }
+    private var network = TrafficSample()
     private var ticks = [UInt32](), totals = [Double]()
     private var last = 0.0, taskTime = 0.0, volumeTime = -100.0
     private var previous = [Int32:UInt64]()
@@ -74,13 +88,16 @@ final class Sampler: @unchecked Sendable {
         } else { ticks = [] }
         s.gpu = counters("AGXAccelerator","PerformanceStatistics",["Device Utilization %"]).first ?? .nan
         let disk = counters("IOBlockStorageDriver","Statistics",["Bytes (Read)","Bytes (Write)"])
-        let values = (s.net.interfaces>0 ? [Double(s.net.incoming),Double(s.net.outgoing)] : [.nan,.nan]) + disk
+        var current = TrafficSample()
+        traffic { current[$0] = ($1, $2) }
         if now>last && now-last<8 {
-            for i in 0..<min(values.count,totals.count) where values[i]>=totals[i] {
-                s.rates[i] = (values[i]-totals[i])/(now-last)
+            s.rates.replaceSubrange(0..<2, with: networkRates(current, after:network, seconds:now-last))
+            for i in 0..<min(disk.count,totals.count) where disk[i]>=totals[i] {
+                s.rates[i+2] = (disk[i]-totals[i])/(now-last)
             }
         }
-        totals = values
+        network = current
+        totals = disk
         last = now
         if now-volumeTime>=30 {
             if let a = try? FileManager.default.attributesOfFileSystem(forPath:"/System/Volumes/Data") {
