@@ -63,9 +63,6 @@ final class Sampler: @unchecked Sendable {
     private var last = 0.0, taskTime = 0.0, volumeTime = -100.0
     private var previous = [Int32:UInt64]()
     private var capacity = 0.0, free = 0.0
-    private let rows = UnsafeMutablePointer<TaskRow>.allocate(capacity:8192)
-    deinit { rows.deallocate() }
-
     func read(includeTasks: Bool) -> (Reading,[TaskStat]?) {
         let now = ProcessInfo.processInfo.systemUptime
         var s = Reading()
@@ -110,14 +107,15 @@ final class Sampler: @unchecked Sendable {
         s.free = free
         guard includeTasks, now-taskTime>=5.5 else { return (s,nil) }
         var result = [TaskStat](), next = [Int32:UInt64]()
-        for i in 0..<Int(processes(rows,8192)) {
-            let r = rows[i]
-            next[r.pid] = r.cpu
+        let elapsed = now - taskTime
+        processes { [previous, nanosPerTick] pid, name, ticks, resident in
+            guard let name else { return }
+            next[pid] = ticks
             var cpu = Double.nan
-            if let old = previous[r.pid], r.cpu>=old, now-taskTime<14 {
-                cpu = Double(r.cpu-old)*nanosPerTick/1e7/(now-taskTime)
+            if let old = previous[pid], ticks >= old, elapsed < 14 {
+                cpu = Double(ticks-old)*nanosPerTick/1e7/elapsed
             }
-            result.append(TaskStat(id:r.pid,name:String(cString:taskName(rows+i)),cpu:cpu,ram:Double(r.resident)))
+            result.append(TaskStat(id:pid,name:String(cString:name),cpu:cpu,ram:Double(resident)))
         }
         previous = next
         taskTime = now

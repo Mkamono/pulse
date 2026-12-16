@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <limits.h>
 #include <sys/param.h>
 #include <libproc.h>
 #include <sys/sysctl.h>
@@ -53,20 +54,27 @@ static inline Memory memoryStats(void) {
     return m;
 }
 
-typedef struct { int pid; uint64_t cpu, resident; char name[128]; } TaskRow;
-static inline int processes(TaskRow *rows, int capacity) {
-    pid_t ids[8192];
-    int count = proc_listallpids(ids,sizeof(ids)), used=0;
-    for (int i=0;i<count && i<8192 && used<capacity;i++) {
-        struct proc_taskinfo info;
-        if (proc_pidinfo(ids[i],PROC_PIDTASKINFO,0,&info,sizeof(info)) != sizeof(info)) continue;
-        TaskRow *r = &rows[used];
-        if (proc_name(ids[i],r->name,sizeof(r->name))<=0) continue;
-        r->pid = ids[i];
-        r->cpu = info.pti_total_user + info.pti_total_system;
-        r->resident = info.pti_resident_size;
-        used++;
+static inline void processes(void (^record)(pid_t, const char *, uint64_t, uint64_t)) {
+    // The process list can grow between the size query and the read.
+    int capacity = proc_listallpids(NULL, 0);
+    if (capacity <= 0) return;
+    pid_t *ids;
+    int count;
+    for (;;) {
+        if (capacity > INT_MAX / sizeof(pid_t) / 2) return;
+        capacity *= 2;
+        ids = malloc(capacity * sizeof(pid_t));
+        if (!ids) return;
+        count = proc_listallpids(ids, (int)(capacity * sizeof(pid_t)));
+        if (count < capacity) break;
+        free(ids);
     }
-    return used;
+    for (int i = 0; i < count; i++) {
+        struct proc_taskinfo info;
+        if (proc_pidinfo(ids[i], PROC_PIDTASKINFO, 0, &info, sizeof(info)) != sizeof(info)) continue;
+        char name[2 * MAXCOMLEN + 1];
+        if (proc_name(ids[i], name, sizeof(name)) <= 0) continue;
+        record(ids[i], name, info.pti_total_user + info.pti_total_system, info.pti_resident_size);
+    }
+    free(ids);
 }
-static inline const char *taskName(const TaskRow *r) { return r->name; }
