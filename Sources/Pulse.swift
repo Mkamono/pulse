@@ -151,7 +151,7 @@ struct Dashboard: View {
         .background(Color(nsColor:.windowBackgroundColor).ignoresSafeArea())
         .preferredColorScheme(dark ? .dark : .light)
         .onChange(of:selection,initial:true) {
-            if selection != .cpu && selection != .ram { search = "" }
+            if let selection, selection != .cpu && selection != .ram { search = "" }
             syncTasks()
         }
         .onChange(of:breakdown) { syncTasks() }
