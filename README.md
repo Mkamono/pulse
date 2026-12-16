@@ -2,6 +2,10 @@
 
 Apple Silicon Mac 用のシステムモニタ。macOS 14 以降で動作します。SwiftUI と macOS の API を使い、外部ライブラリ、管理者権限、ログイン時の常駐は不要です。
 
+<img src="docs/preview.png" width="920" alt="CPU、メモリ、ネットワーク、ディスクI/O、GPU、ストレージを一覧できる概要画面">
+
+*グラフやプロセスの表示にはサンプルデータを使用しています。*
+
 ## インストール
 
 [Releases](https://github.com/Mkamono/pulse/releases) の arm64 ZIP を展開して Pulse.app を /Applications に移動するか、[mise.example.toml](mise.example.toml) のブロックを mise の設定に追加し、次を実行します。
