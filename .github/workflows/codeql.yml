@@ -1,0 +1,23 @@
+name: CodeQL
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 18 * * 3'
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: swift, c-cpp, actions
+      - run: scripts/build-app.sh
+      - run: xcrun clang -x c -fblocks -c Sources/Stats.h -o "$RUNNER_TEMP/Stats.o"
+      - uses: github/codeql-action/analyze@v4.39.7
