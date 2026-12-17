@@ -18,6 +18,15 @@ jobs:
       - uses: github/codeql-action/init@v4.39.7
         with:
           languages: swift, c-cpp, actions
-      - run: scripts/build-app.sh
+      - name: Compile Swift for CodeQL
+        run: >
+          xcrun swiftc -sdk "$(xcrun --show-sdk-path)"
+          -target arm64-apple-macos14.0 -module-name Pulse
+          -import-objc-header "$PWD/Sources/Stats.h"
+          "$PWD"/Sources/*.swift -o "$RUNNER_TEMP/Pulse"
       - run: xcrun clang -x c -fblocks -c Sources/Stats.h -o "$RUNNER_TEMP/Stats.o"
+      - name: Show Swift extraction errors
+        if: always()
+        run: |
+          grep -hiE 'error:|fatal error' "$RUNNER_TEMP"/codeql_databases/swift/log/*swift*.log | head -20 || true
       - uses: github/codeql-action/analyze@v4.39.7
